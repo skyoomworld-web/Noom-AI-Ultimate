@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Noom AI - Ultimate</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{
+  margin:0;
+  font-family:Segoe UI,sans-serif;
+  background:radial-gradient(circle at top,#0a1a2f,#000814);
+  color:#8fd3ff;
+  transition:0.3s;
+}
+#container{max-width:950px;margin:auto;padding:20px}
+h1{text-align:center}
+
+/* ===== AI CORE ===== */
+#core{
+  width:160px;height:160px;margin:10px auto;
+  border-radius:50%;
+  border:3px solid #3aaeff;
+  box-shadow:0 0 30px #3aaeff;
+  animation:pulse 3s infinite;
+  transition:0.3s;
+}
+@keyframes pulse{
+  0%{box-shadow:0 0 15px #3aaeff}
+  50%{box-shadow:0 0 45px #3aaeff}
+  100%{box-shadow:0 0 15px #3aaeff}
+}
+
+/* 学習モード時 */
+.learning-mode #core{
+  border:3px solid #00ff88;
+  box-shadow:0 0 45px #00ff88;
+}
+
+#status{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:10px;margin:15px 0;
+}
+.stat{
+  background:rgba(0,0,0,.5);
+  border:1px solid #1f4b7a;
+  padding:8px;text-align:center;
+}
+
+/* ===== LOG ===== */
+#logWrapper{position:relative;}
+#learningIndicator{
+  position:absolute;
+  top:-22px;left:0;
+  font-size:12px;
+  color:#00ff88;
+  display:none;
+}
+#log{
+  background:rgba(0,0,0,.4);
+  height:260px;
+  overflow-y:auto;
+  padding:10px;
+  border:1px solid #1f4b7a;
+  transition:0.3s;
+}
+.learning-mode #log{
+  border:2px solid #00ff88;
+  box-shadow:0 0 15px #00ff88;
+}
+.ai{color:#3aaeff}
+.you{color:#fff}
+
+/* ===== INPUT ===== */
+#inputArea{display:flex;margin-top:10px}
+#inputArea input{
+  flex:1;padding:10px;
+  background:#000;color:#8fd3ff;
+  border:1px solid #3aaeff;
+}
+#inputArea button{
+  padding:10px 15px;
+  background:#003a66;border:none;
+  color:#fff;cursor:pointer;
+}
+#inputArea button:hover{background:#005fa3}
+
+#controls{
+  margin-top:10px;
+  display:flex;gap:10px;flex-wrap:wrap;
+}
+button.small{padding:6px 10px;font-size:12px}
+
+#manual{
+  margin-top:20px;
+  padding:10px;
+  background:rgba(0,0,0,.4);
+  border:1px solid #1f4b7a;
+  font-size:14px;
+}
+</style>
+</head>
+
+<body>
+<div id="container">
+
+<h1>Noom AI</h1>
+<div id="core"></div>
+<p style="text-align:center">STATUS : ONLINE</p>
+
+<div id="status">
+  <div class="stat">Intelligence<br><span id="i"></span></div>
+  <div class="stat">Emotion<br><span id="e"></span></div>
+  <div class="stat">Stability<br><span id="s"></span></div>
+  <div class="stat">Trust<br><span id="t"></span></div>
+</div>
+
+<div id="logWrapper">
+  <div id="learningIndicator">● 学習中</div>
+  <div id="log"></div>
+</div>
+
+<div id="inputArea">
+  <input id="cmd" placeholder="message or (質問)答え">
+  <button onclick="send()">SEND</button>
+</div>
+
+<div id="controls">
+  <button class="small" onclick="toggleLearning()">学習モード切替</button>
+  <button class="small" onclick="exportCSV()">CSV出力</button>
+  <button class="small" onclick="resetAll()">リセット</button>
+</div>
+
+<div id="manual">
+<b>📘 説明書</b><br><br>
+
+■ 学習方法：<br>
+(質問)答え の形式で入力します。<br>
+例：(名前は？)スカイです<br><br>
+
+■ 学習モード：<br>
+ONのときのみ学習できます。<br>
+緑発光＋「● 学習中」表示されます。<br><br>
+
+■ 通常会話：<br>
+学習済みの質問を入力すると答えます。<br>
+複数回答がある場合はランダム返答。<br><br>
+
+■ 保存：<br>
+自動保存されます。ページを閉じても消えません。<br><br>
+
+■ CSV出力：<br>
+学習データをファイル保存できます。<br><br>
+
+■ リセット：<br>
+すべて初期化します。<br><br>
+
+Trustが上がると口調が変わります。
+</div>
+
+</div>
+
+<script>
+let data = JSON.parse(localStorage.getItem("noom_ai")) || {
+  stats:{i:1,e:1,s:5,t:0},
+  memory:{},
+  learning:true,
+  learnCount:0
+};
+
+const log=document.getElementById("log");
+
+function save(){
+  localStorage.setItem("noom_ai",JSON.stringify(data));
+}
+
+function updateStatus(){
+  i.textContent=data.stats.i;
+  e.textContent=data.stats.e;
+  s.textContent=data.stats.s;
+  t.textContent=data.stats.t;
+}
+updateStatus();
+
+function updateLearningUI(){
+  if(data.learning){
+    document.body.classList.add("learning-mode");
+    document.getElementById("learningIndicator").style.display="block";
+  }else{
+    document.body.classList.remove("learning-mode");
+    document.getElementById("learningIndicator").style.display="none";
+  }
+}
+updateLearningUI();
+
+function add(text,cls){
+  const d=document.createElement("div");
+  d.className=cls;
+  d.textContent=text;
+  log.appendChild(d);
+  log.scrollTop=log.scrollHeight;
+}
+
+add("Noom AI : 起動しました。","ai");
+
+function toggleLearning(){
+  data.learning=!data.learning;
+  save();
+  updateLearningUI();
+  add("Noom AI : 学習モード "+(data.learning?"ON":"OFF")+" に変更しました。","ai");
+}
+
+function learnPattern(text){
+  if(!data.learning) return false;
+  const m=text.match(/^\((.+?)\)(.+)$/);
+  if(!m) return false;
+
+  const q=m[1].trim();
+  const a=m[2].trim();
+
+  if(!data.memory[q]) data.memory[q]=[];
+  data.memory[q].push(a);
+
+  data.learnCount++;
+  data.stats.i++;
+  data.stats.t+=2;
+
+  save();
+  add("Noom AI : 学習しました。("+data.learnCount+"回)","ai");
+  return true;
+}
+
+function aiReply(input){
+  if(data.memory[input]){
+    const arr=data.memory[input];
+    const reply=arr[Math.floor(Math.random()*arr.length)];
+    data.stats.t++;
+    save();
+    return reply;
+  }
+
+  if(data.stats.t<5) return "入力を記録しました。";
+  if(data.stats.t<15) return "なるほど、理解しました。";
+  return "興味深いですね。もっと教えてください。";
+}
+
+function send(){
+  const v=cmd.value.trim();
+  if(!v) return;
+  add("YOU : "+v,"you");
+  cmd.value="";
+
+  if(v==="status"){
+    add("Noom AI : 状態確認しました。","ai");
+    return;
+  }
+  if(v==="reset"){
+    resetAll();
+    return;
+  }
+
+  if(learnPattern(v)){
+    updateStatus();
+    return;
+  }
+
+  const r=aiReply(v);
+  add("Noom AI : "+r,"ai");
+  updateStatus();
+}
+
+function resetAll(){
+  localStorage.removeItem("noom_ai");
+  location.reload();
+}
+
+function exportCSV(){
+  let csv="Question,Answer\n";
+  for(const q in data.memory){
+    data.memory[q].forEach(a=>{
+      csv+=`"${q}","${a}"\n`;
+    });
+  }
+  const blob=new Blob([csv],{type:"text/csv"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="noom_ai_memory.csv";
+  a.click();
+}
+</script>
+</body>
+</html>
